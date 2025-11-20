@@ -1,0 +1,48 @@
+version: "3.9"
+
+# docker-compose for running the application + MongoDB
+# Host port 81 -> container port 81 (as requested)
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: nodejs-example-ts:latest
+    container_name: nodejs-example-ts-app
+    ports:
+      - "81:81"  # host:container
+    environment:
+      # The app reads these via src/config/env.ts
+      - NODE_ENV=production
+      - PORT=81
+      - MONGO_URI=mongodb://mongo:27017/library_example
+      - JWT_SECRET=change-me-in-prod
+      - LOG_LEVEL=info
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:81/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo:
+    image: mongo:7
+    container_name: nodejs-example-ts-mongo
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo_data:/data/db
+    environment:
+      - MONGO_INITDB_DATABASE=library_example
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
